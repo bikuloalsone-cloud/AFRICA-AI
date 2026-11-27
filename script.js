@@ -1,46 +1,955 @@
-/* AFRICA AI — interface consolidée. Les fonctions serveur utilisées ici correspondent aux routes présentes dans server.py. */
+/* ALLIAS 25 STUDIO — script.js complet
+   Interface Studio + modules AFRICA AI conservés lorsque leurs routes existent.
+   Les fonctions locales d'exécution/build nécessitent l'agent Windows et Unity Bridge.
+*/
 (() => {
-'use strict';
-const firebaseConfig={apiKey:'AIzaSyCzeNVIkx_vuFGFq43tgPhZlK-krkCanvg',authDomain:'africa-ai-3a773.firebaseapp.com',projectId:'africa-ai-3a773',storageBucket:'africa-ai-3a773.firebasestorage.app',messagingSenderId:'500182417635',appId:'1:500182417635:web:5fe7aba52aac11051185d6'};
-const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-const state={user:null,conversationId:null,conversations:[],busy:false,memories:[],documents:[],health:null,page:'chat',toastTimer:null};
-const local={get(k,fallback=[]){try{return JSON.parse(localStorage.getItem('africa_'+k))??fallback}catch{return fallback}},set(k,v){localStorage.setItem('africa_'+k,JSON.stringify(v))}};
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fmtDate=s=>{try{return new Date(s).toLocaleString('fr-FR',{dateStyle:'medium',timeStyle:'short'})}catch{return s||''}};
-function toast(msg){const el=$('#toast');el.textContent=msg;el.classList.add('show');clearTimeout(state.toastTimer);state.toastTimer=setTimeout(()=>el.classList.remove('show'),2600)}
-function setBusy(v){state.busy=v;$('#sendButton').disabled=v;$('#sendButton').textContent=v?'…':'↑'}
-async function token(){if(!state.user)throw Error('Connectez-vous pour continuer.');return await state.user.getIdToken()}
-async function api(path,options={}){const t=await token();const headers={Authorization:'Bearer '+t,...(options.headers||{})};if(options.body&&!headers['Content-Type'])headers['Content-Type']='application/json';const res=await fetch(path,{...options,headers});let data={};try{data=await res.json()}catch{}if(!res.ok)throw Error(data.detail||`Erreur serveur (${res.status})`);return data}
-function showLogin(error=''){ $('#loginScreen').hidden=false;$('#appShell').hidden=true;$('#loginError').textContent=error }
-async function login(){try{$('#loginError').textContent='';const provider=new firebase.auth.GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});await firebase.auth().setPersistence(firebase.auth.Auth.Persistence.LOCAL);await firebase.auth().signInWithPopup(provider)}catch(e){$('#loginError').textContent='Connexion impossible : '+e.message}}
-function showApp(user){state.user=user;$('#loginScreen').hidden=true;$('#appShell').hidden=false;$('#userName').textContent=user.displayName||'Utilisateur';$('#userEmail').textContent=user.email||'';$('#userAvatar').innerHTML=user.photoURL?`<img src="${esc(user.photoURL)}" alt="">`:esc((user.displayName||'A')[0].toUpperCase());api('/api/profile',{method:'POST'}).catch(e=>console.warn('Profil:',e.message));loadConversations();checkHealth()}
-function renderNav(page){state.page=page;$$('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===page));$('#assistantView').hidden=page!=='chat';$('#pageView').hidden=page==='chat';const titles={chat:'AFRICA BRAIN',library:'Bibliothèque',planner:'Planner & planification',explorer:'Explorer',projects:'Projects',memory:'AFRICA MEMORY 2.0',knowledge:'AFRICA KNOWLEDGE',actions:'ACTION ENGINE',creator:'CREATOR STUDIO',automation:'AUTOMATION',connect:'CONNECT',vault:'DATA VAULT',shield:'CYBER SHIELD',quant:'QUANT',profile:'Profil',settings:'Personnalisation & paramètres',pricing:'Offres AFRICA AI'};$('#currentPageTitle').textContent=titles[page]||'AFRICA AI';closeSidebar();if(page==='chat')return;if(page==='memory')renderMemory();else if(page==='knowledge'||page==='library'||page==='vault')renderKnowledge();else if(page==='planner')renderPlanner();else if(page==='projects')renderProjects();else if(page==='explorer')renderExplorer();else if(page==='actions')renderActions();else if(page==='creator')renderCreator();else if(page==='automation')renderAutomation();else if(page==='connect')renderConnect();else if(page==='shield')renderShield();else if(page==='quant')renderQuant();else if(page==='profile')renderProfile();else if(page==='settings')renderSettings();else if(page==='pricing')renderPricing()}
-function heading(kicker,title,desc,actions=''){return `<div class="page-heading"><div><div class="eyebrow-small">${esc(kicker)}</div><h2>${esc(title)}</h2><p>${esc(desc)}</p></div>${actions?`<div class="btn-row">${actions}</div>`:''}</div>`}
-function page(html){$('#pageView').innerHTML=html;$('#pageView').hidden=false;$('#assistantView').hidden=true}
-function closeSidebar(){$('#sidebar').classList.remove('open');$('#sidebarShade').classList.remove('show')}
-function openSidebar(){$('#sidebar').classList.add('open');$('#sidebarShade').classList.add('show')}
-function appendMessage(role,text,meta=''){const welcome=$('#chatWelcome');welcome.hidden=true;const wrap=document.createElement('article');wrap.className='message '+role;const avatar=role==='user'?'Vous':'✦';wrap.innerHTML=`<div class="message-avatar">${avatar}</div><div class="message-body"><div class="message-meta">${role==='user'?'Vous':'AFRICA AI'}${meta?' · '+esc(meta):''}</div><div>${esc(text).replace(/\n/g,'<br>')}</div></div>`;$('#chatMessages').appendChild(wrap);wrap.scrollIntoView({block:'nearest',behavior:'smooth'});return wrap}
-function clearChat(){state.conversationId=null;$('#chatMessages').innerHTML='';$('#chatWelcome').hidden=false;$('#chatInput').value='';$('#chatInput').focus()}
-async function sendMessage(message){const text=(message??$('#chatInput').value).trim();if(!text||state.busy)return;$('#chatInput').value='';appendMessage('user',text);setBusy(true);const loading=appendMessage('assistant','AFRICA AI prépare une réponse…','en cours');loading.querySelector('.message-body>div:last-child').className='typing';try{const data=await api('/api/chat',{method:'POST',body:JSON.stringify({message:text,conversation_id:state.conversationId,provider:$('#providerSelect').value})});state.conversationId=data.conversation_id;loading.querySelector('.message-body>div:last-child').textContent=data.reply||'Réponse vide.';const flags=[data.provider||'IA',data.web_used?'recherche web':'',data.alias_ai_used?'ALIAS AI':''].filter(Boolean).join(' · ');loading.querySelector('.message-meta').textContent='AFRICA AI · '+flags;await loadConversations()}catch(e){loading.querySelector('.message-body>div:last-child').textContent='Je ne peux pas terminer cette demande : '+e.message;toast(e.message)}finally{setBusy(false);$('#chatInput').focus()}}
-async function loadConversations(){try{const d=await api('/api/conversations');state.conversations=d.conversations||[];const host=$('#conversationHistory');host.innerHTML=state.conversations.length?state.conversations.map(c=>`<button class="history-item" data-conversation="${esc(c.id)}" title="${esc(c.title)}">${esc(c.title||'Conversation')}</button>`).join(''):'<p class="muted tiny pad">Aucune conversation récente.</p>'}catch(e){console.warn('Historique:',e.message)}}
-async function openConversation(id){try{const d=await api(`/api/conversations/${encodeURIComponent(id)}/messages`);state.conversationId=id;$('#chatMessages').innerHTML='';$('#chatWelcome').hidden=true;(d.messages||[]).forEach(m=>appendMessage(m.role==='user'?'user':'assistant',m.content,fmtDate(m.created_at)));renderNav('chat')}catch(e){toast(e.message)}}
-async function checkHealth(){try{const h=await fetch('/api/health').then(r=>r.json());state.health=h;$('#connectionStatus').classList.add('ok');$('#connectionStatus').innerHTML='<i></i> Serveur actif'}catch{$('#connectionStatus').textContent='Serveur indisponible'}}
-async function renderPlanner(){page(heading('ORGANISATION','Planifier et garder le cap','Créez vos tâches, rendez-vous et échéances. Votre planning est synchronisé avec votre compte AFRICA AI.')+`<div class="grid-2"><div class="panel"><h3>＋ Ajouter à mon planning</h3><form id="plannerForm"><div class="field"><label for="planTitle">Titre</label><input id="planTitle" required maxlength="160" placeholder="Ex. Finaliser le dossier AFRICA AI"></div><div class="row-fields"><div class="field"><label for="planDate">Date</label><input id="planDate" type="date" required></div><div class="field"><label for="planTime">Heure</label><input id="planTime" type="time" value="09:00" required></div></div><div class="field"><label for="planType">Type</label><select id="planType"><option>Tâche</option><option>Rendez-vous</option><option>Échéance</option><option>Rappel personnel</option></select></div><div class="field"><label for="planNote">Notes (facultatif)</label><textarea id="planNote" placeholder="Détails ou étapes à suivre"></textarea></div><button class="btn btn-primary" type="submit">Enregistrer dans Planner</button></form></div><div class="panel"><h3>Mon agenda</h3><div id="plannerList"><div class="empty">Chargement du planning…</div></div></div></div>`);$('#planDate').value=new Date().toLocaleDateString('en-CA');$('#plannerForm').addEventListener('submit',async e=>{e.preventDefault();const scheduled=new Date($('#planDate').value+'T'+$('#planTime').value);if(Number.isNaN(scheduled.getTime())){toast('Date ou heure invalide.');return}try{await api('/api/planner',{method:'POST',body:JSON.stringify({title:$('#planTitle').value.trim(),scheduled_at:scheduled.toISOString(),item_type:$('#planType').value,notes:$('#planNote').value.trim()||null})});toast('Élément enregistré dans votre compte.');renderPlanner()}catch(err){toast(err.message)}});try{const data=await api('/api/planner');const items=data.items||[];$('#plannerList').innerHTML=items.length?items.map(x=>`<div class="list-row"><div><strong>${esc(x.title)}</strong><small>${esc(x.item_type)} · ${fmtDate(x.scheduled_at)}${x.notes?' · '+esc(x.notes):''}</small></div><button class="btn btn-quiet" data-delete-plan="${esc(x.id)}">Supprimer</button></div>`).join(''):'<div class="empty">Aucun élément planifié. Ajoutez votre première tâche.</div>';$$('[data-delete-plan]').forEach(b=>b.addEventListener('click',async()=>{try{await api('/api/planner/'+encodeURIComponent(b.dataset.deletePlan),{method:'DELETE'});renderPlanner();toast('Élément supprimé.')}catch(err){toast(err.message)}}))}catch(err){$('#plannerList').innerHTML=`<div class="notice">${esc(err.message)}. Exécutez le fichier SUPABASE_SCHEMA.sql puis réessayez.</div>`}}
-async function renderProjects(){page(heading('ESPACE DE TRAVAIL','Projects','Rassemblez vos idées et suivez les projets en cours. Les projets sont enregistrés dans votre compte AFRICA AI.')+`<div class="panel"><h3>＋ Nouveau projet</h3><form id="projectForm" class="row-fields"><div class="field"><label>Nom du projet</label><input id="projectName" required maxlength="160" placeholder="Nom du projet"></div><div class="field"><label>Objectif</label><input id="projectGoal" maxlength="4000" placeholder="Ce que vous voulez accomplir"></div><div class="field"><label>État</label><select id="projectStatus"><option>À démarrer</option><option>En cours</option><option>En pause</option><option>Terminé</option></select></div><div class="field"><label>Échéance</label><input id="projectDue" type="date"></div><button class="btn btn-primary" type="submit">Créer le projet</button></form></div><div id="projectList" class="grid-2"><div class="empty">Chargement des projets…</div></div>`);$('#projectForm').addEventListener('submit',async e=>{e.preventDefault();try{await api('/api/projects',{method:'POST',body:JSON.stringify({name:$('#projectName').value.trim(),goal:$('#projectGoal').value.trim()||null,status:$('#projectStatus').value,due_date:$('#projectDue').value||null})});toast('Projet enregistré dans votre compte.');renderProjects()}catch(err){toast(err.message)}});try{const d=await api('/api/projects');const items=d.projects||[];$('#projectList').innerHTML=items.length?items.map(p=>`<div class="panel"><div class="list-row"><strong>${esc(p.name)}</strong><span class="tag">${esc(p.status)}</span></div><p>${esc(p.goal||'Aucun objectif précisé')}</p><small class="muted">${p.due_date?'Échéance : '+esc(p.due_date):'Sans échéance'}</small><div class="btn-row"><button class="btn btn-quiet" data-project-chat="${esc(p.name)}">Travailler avec BRAIN</button><button class="btn btn-quiet" data-project-del="${esc(p.id)}">Supprimer</button></div></div>`).join(''):'<div class="empty">Vos projets apparaîtront ici.</div>';$$('[data-project-del]').forEach(b=>b.onclick=async()=>{try{await api('/api/projects/'+encodeURIComponent(b.dataset.projectDel),{method:'DELETE'});renderProjects();toast('Projet supprimé.')}catch(e){toast(e.message)}});$$('[data-project-chat]').forEach(b=>b.onclick=()=>{renderNav('chat');sendMessage('Aide-moi à faire avancer le projet « '+b.dataset.projectChat+' ». Prépare les prochaines étapes.')})}catch(err){$('#projectList').innerHTML=`<div class="notice">${esc(err.message)}. Exécutez le fichier SUPABASE_SCHEMA.sql puis réessayez.</div>`}}
-async function renderMemory(){page(heading('PERSONNALISATION','AFRICA MEMORY 2.0','Consultez et gérez les souvenirs enregistrés dans votre compte.')+'<div class="panel"><div class="list-row"><div><h3>Activer la mémoire</h3><small>Quand elle est activée, AFRICA AI peut utiliser les souvenirs enregistrés dans vos conversations.</small></div><label class="toggle"><input id="memoryEnabled" type="checkbox"> Activée</label></div><div class="btn-row"><button id="saveMemorySetting" class="btn btn-primary">Enregistrer le réglage</button><button id="addMemory" class="btn">Ajouter un souvenir</button><button id="deleteAllMemories" class="btn btn-quiet">Tout supprimer</button></div></div><div class="panel"><h3>Souvenirs enregistrés</h3><div id="memoryList"><div class="empty">Chargement…</div></div></div>');try{const [setting,data]=await Promise.all([api('/api/memories/settings'),api('/api/memories')]);state.memories=data.memories||[];$('#memoryEnabled').checked=!!setting.enabled;$('#memoryList').innerHTML=state.memories.length?state.memories.map(m=>`<div class="list-row"><div><strong>${esc(m.content)}</strong><small>${fmtDate(m.created_at)}</small></div><button class="btn btn-quiet" data-memory-del="${esc(m.id)}">Supprimer</button></div>`).join(''):'<div class="empty">Aucun souvenir enregistré.</div>';$$('[data-memory-del]').forEach(b=>b.onclick=async()=>{try{await api('/api/memories/'+encodeURIComponent(b.dataset.memoryDel),{method:'DELETE'});renderMemory()}catch(e){toast(e.message)}})}catch(e){$('#memoryList').innerHTML=`<div class="notice">${esc(e.message)}. Vérifiez la configuration Firebase et les tables Supabase.</div>`}$('#saveMemorySetting').onclick=async()=>{try{await api('/api/memories/settings',{method:'PATCH',body:JSON.stringify({enabled:$('#memoryEnabled').checked})});toast('Réglage mémoire enregistré.')}catch(e){toast(e.message)}};$('#addMemory').onclick=async()=>{const content=prompt('Quel souvenir souhaitez-vous enregistrer ?');if(!content?.trim())return;try{await api('/api/memories',{method:'POST',body:JSON.stringify({content:content.trim()})});renderMemory();toast('Souvenir enregistré.')}catch(e){toast(e.message)}};$('#deleteAllMemories').onclick=async()=>{if(!confirm('Supprimer tous les souvenirs de votre compte ?'))return;try{await api('/api/memories',{method:'DELETE'});renderMemory();toast('Souvenirs supprimés.')}catch(e){toast(e.message)}}}
-async function renderKnowledge(){page(heading('CONNAISSANCES','Bibliothèque & AFRICA KNOWLEDGE','Ajoutez des textes à votre base documentaire ALIAS AI, recherchez-les et gérez vos documents.')+`<div class="grid-2"><div class="panel"><h3>＋ Ajouter un document</h3><form id="docForm"><div class="field"><label>Titre</label><input id="docTitle" required maxlength="300" placeholder="Titre du document"></div><div class="field"><label>Catégorie</label><input id="docCategory" maxlength="120" placeholder="Ex. Projet, cours, notes"></div><div class="field"><label>Contenu du document</label><textarea id="docContent" required maxlength="200000" placeholder="Collez ici le texte à conserver dans ALIAS AI"></textarea></div><div class="field"><label>Accès</label><select id="docScope"><option value="private">Privé (mon compte)</option><option value="public">Public</option></select></div><button class="btn btn-primary" type="submit">Enregistrer dans ALIAS AI</button></form></div><div class="panel"><h3>⌕ Rechercher dans mes documents</h3><form id="docSearch"><div class="field"><label>Votre recherche</label><input id="docQuery" required minlength="2" placeholder="Mots-clés ou question"></div><button class="btn btn-primary" type="submit">Rechercher</button></form><div id="docResults"></div></div></div><div class="panel"><div class="list-row"><h3>Mes documents</h3><button id="reloadDocs" class="btn btn-quiet">Actualiser</button></div><div id="docList"><div class="empty">Chargement…</div></div></div>`);$('#docForm').onsubmit=async e=>{e.preventDefault();try{const d=await api('/api/alias-ai/documents',{method:'POST',body:JSON.stringify({title:$('#docTitle').value.trim(),content:$('#docContent').value,category:$('#docCategory').value.trim()||null,access_scope:$('#docScope').value,language:'fr',source_type:'text'})});toast(`Document enregistré · ${d.chunks_created||0} passages`);e.target.reset();loadDocs()}catch(err){toast(err.message)}};$('#docSearch').onsubmit=async e=>{e.preventDefault();$('#docResults').innerHTML='<p class="muted">Recherche…</p>';try{const d=await api('/api/alias-ai/search',{method:'POST',body:JSON.stringify({query:$('#docQuery').value.trim(),limit:8})});$('#docResults').innerHTML=(d.results||[]).length?d.results.map(x=>`<div class="list-row"><div><strong>${esc(x.title)}</strong><small>${esc(x.content)}</small></div></div>`).join(''):'<div class="empty">Aucun passage pertinent trouvé.</div>'}catch(err){$('#docResults').innerHTML=`<div class="notice">${esc(err.message)}</div>`}};$('#reloadDocs').onclick=loadDocs;loadDocs()}
-async function loadDocs(){const host=$('#docList');if(!host)return;try{const d=await api('/api/alias-ai/documents');state.documents=d.documents||[];host.innerHTML=state.documents.length?state.documents.map(x=>`<div class="list-row"><div><strong>${esc(x.title)}</strong><small>${esc(x.category||'Sans catégorie')} · ${esc(x.access_scope||'privé')} · ${fmtDate(x.created_at)}</small></div><button class="btn btn-quiet" data-doc-del="${esc(x.id)}">Supprimer</button></div>`).join(''):'<div class="empty">Aucun document. Ajoutez un texte pour commencer votre base de connaissances.</div>';$$('[data-doc-del]').forEach(b=>b.onclick=async()=>{if(!confirm('Supprimer ce document et ses passages ?'))return;try{await api('/api/alias-ai/documents/'+encodeURIComponent(b.dataset.docDel),{method:'DELETE'});loadDocs()}catch(e){toast(e.message)}})}catch(e){host.innerHTML=`<div class="notice">${esc(e.message)}. Vérifiez les tables knowledge_documents et knowledge_chunks dans Supabase.</div>`}}
-function renderExplorer(){page(heading('RECHERCHE','Explorer','Posez une question à AFRICA BRAIN. Le serveur peut utiliser TinyFish si la clé et le service sont configurés.')+`<div class="panel"><form id="exploreForm"><div class="field"><label>Que souhaitez-vous explorer ?</label><textarea id="exploreQuery" required placeholder="Décrivez le sujet, la question ou les informations à trouver…"></textarea></div><button class="btn btn-primary">Lancer la recherche avec AFRICA BRAIN</button></form><div class="notice neutral">Les résultats web dépendent de la configuration TINYFISH_API_KEY sur Render. AFRICA AI indiquera si la recherche n'a pas pu être effectuée.</div></div>`);$('#exploreForm').onsubmit=e=>{e.preventDefault();const q=$('#exploreQuery').value.trim();renderNav('chat');sendMessage('Fais une recherche sur Internet sur ce sujet. Cite les sources consultées et indique clairement ce que tu n’as pas pu vérifier : '+q)}}
-function renderActions(){const actions=[['Recherche approfondie','Rechercher un sujet et structurer les résultats.','Fais une recherche approfondie sur : '],['Plan d’action','Transformer un objectif en étapes concrètes.','Construis un plan d’action détaillé pour : '],['Analyse de document','Analyser un texte ou un document fourni.','Analyse ce contenu et donne les points importants : '],['Aide au code','Concevoir ou corriger du code.','Aide-moi à concevoir ou corriger ce code : '],['Organisation','Définir les priorités et les prochaines actions.','Aide-moi à organiser mes priorités pour cette semaine : '],['Décision','Comparer des options et leurs risques.','Aide-moi à comparer ces options et à prendre une décision : ']];page(heading('EXÉCUTION','ACTION ENGINE','Un centre de commandes pour lancer les tâches intellectuelles depuis AFRICA BRAIN.')+`<div class="grid-3">${actions.map((a,i)=>`<div class="module-card"><div class="module-icon">${['⌕','⚡','▤','{ }','◷','◇'][i]}</div><h3>${esc(a[0])}</h3><p>${esc(a[1])}</p><button class="btn" data-action-prompt="${esc(a[2])}">Démarrer</button></div>`).join('')}</div><div class="notice neutral">Ces commandes utilisent le moteur de conversation existant. Elles ne lancent pas de tâches invisibles en arrière-plan.</div>`);$$('[data-action-prompt]').forEach(b=>b.onclick=()=>{renderNav('chat');$('#chatInput').value=b.dataset.actionPrompt;$('#chatInput').focus()})}
-function renderCreator(){page(heading('CRÉATION','CREATOR STUDIO','Préparez des textes, scripts, plans, briefs et concepts créatifs avec AFRICA BRAIN.')+`<div class="grid-2"><div class="panel"><h3>Créer un contenu</h3><form id="creatorForm"><div class="field"><label>Type de création</label><select id="creatorType"><option>Article ou publication</option><option>Document professionnel</option><option>Présentation et plan de diapositives</option><option>Script vidéo</option><option>Concept de marque</option><option>Prompt pour une image</option><option>Plan de cours</option></select></div><div class="field"><label>Décrivez votre idée</label><textarea id="creatorIdea" required placeholder="Expliquez le résultat souhaité, le public et le ton…"></textarea></div><button class="btn btn-primary">Préparer avec AFRICA BRAIN</button></form></div><div class="panel"><h3>Capacités et limites</h3><p>La rédaction et la préparation de prompts passent par le serveur IA connecté.</p><div class="notice">La génération d'images n'est pas encore reliée à un service d'images dans le backend actuel. Cette interface ne prétend donc pas générer une image tant que cette intégration n'est pas installée.</div></div></div>`);$('#creatorForm').onsubmit=e=>{e.preventDefault();const q=$('#creatorType').value+' : '+$('#creatorIdea').value;renderNav('chat');sendMessage('Agis comme le CREATOR STUDIO d’AFRICA AI. Prépare cette création de façon complète et exploitable : '+q)}}
-async function renderAutomation(){let tasks=[];try{tasks=(await api('/api/planner')).items||[]}catch{};page(heading('FLUX DE TRAVAIL','AUTOMATION','Centralisez les routines et préparez les automatisations à connecter.')+`<div class="grid-2"><div class="panel"><h3>Automatisations disponibles</h3><div class="list-row"><div><strong>Rappels personnels</strong><small>Planification locale dans Planner</small></div><span class="tag">Disponible localement</span></div><div class="list-row"><div><strong>Routines récurrentes</strong><small>Déclencheurs et exécution serveur</small></div><span class="tag">À connecter</span></div><div class="list-row"><div><strong>Actions entre applications</strong><small>Connecteurs externes et autorisations</small></div><span class="tag">À connecter</span></div></div><div class="panel"><h3>Prochaines échéances</h3>${tasks.length?tasks.slice(0,6).map(x=>`<div class="list-row"><div><strong>${esc(x.title)}</strong><small>${esc(x.date)} · ${esc(x.time)}</small></div></div>`).join(''):'<div class="empty">Aucune échéance. Utilisez Planner pour en ajouter.</div>'}<button class="btn" data-page="planner">Ouvrir Planner</button></div></div><div class="notice">Les automatisations récurrentes exécutées côté serveur ne sont pas encore configurées. Les tâches enregistrées dans Planner restent locales à cet appareil.</div>`)}
-function renderConnect(){const h=state.health||{};const rows=[['Serveur FastAPI',h.serveur==='actif'?'Actif':'À vérifier'],['Firebase Admin',h.firebase_auth?'Configuré':'À vérifier'],['Supabase',h.supabase_configuree?'Configuré':'À vérifier'],['Gemini',h.gemini_configure?'Clé détectée':'À vérifier'],['Claude',h.claude_configure?'Clé détectée':'Non configuré'],['TinyFish / recherche web',h.recherche_web_configuree?'Clé détectée':'À vérifier'],['ALIAS AI',h.alias_ai_disponible?'Disponible si tables configurées':'À vérifier']];page(heading('INTÉGRATIONS','CONNECT','État communiqué par le serveur AFRICA AI. Une clé détectée ne garantit pas à elle seule que le service distant répond.')+`<div class="panel"><div class="list-row"><h3>État des connexions</h3><button id="refreshHealth" class="btn">Actualiser</button></div>${rows.map(r=>`<div class="list-row"><strong>${esc(r[0])}</strong><span class="tag">${esc(r[1])}</span></div>`).join('')}</div><div class="notice">Les clés secrètes doivent rester dans les variables d'environnement Render. Ne les collez jamais dans cette interface ou dans une conversation.</div>`);$('#refreshHealth').onclick=async()=>{await checkHealth();renderConnect()}}
-function renderShield(){page(heading('SÉCURITÉ','CYBER SHIELD','Espace de bonnes pratiques et de suivi de configuration de sécurité.')+`<div class="grid-2"><div class="panel"><h3>Contrôles de base</h3><label class="toggle"><input type="checkbox"> Authentification Google activée</label><br><label class="toggle"><input type="checkbox"> Clés secrètes stockées dans Render</label><br><label class="toggle"><input type="checkbox"> Tables Supabase protégées par RLS</label><br><label class="toggle"><input type="checkbox"> Sauvegardes vérifiées</label><br><label class="toggle"><input type="checkbox"> Accès et permissions revus</label></div><div class="panel"><h3>État actuel</h3><p>Firebase ID Token protège les routes API. Les droits d'accès aux données doivent aussi être correctement configurés dans Supabase.</p><div class="notice">CYBER SHIELD ne réalise pas encore d'audit automatique, de scan de vulnérabilités ou de surveillance réseau. Les cases ci-contre sont une checklist locale, pas un résultat d'analyse technique.</div></div></div>`)}
-function renderQuant(){page(heading('ANALYSE','QUANT','Effectuez des simulations simples de capital et de rendement. Aucun ordre financier n’est envoyé.')+`<div class="grid-2"><div class="panel"><h3>Simulateur de croissance</h3><form id="quantForm"><div class="field"><label>Capital initial (USD)</label><input id="qCapital" type="number" min="0" step="0.01" value="1000" required></div><div class="field"><label>Rendement mensuel hypothétique (%)</label><input id="qRate" type="number" step="0.1" value="2" required></div><div class="field"><label>Durée (mois)</label><input id="qMonths" type="number" min="1" max="600" value="12" required></div><button class="btn btn-primary">Calculer la simulation</button></form></div><div class="panel"><h3>Résultat estimatif</h3><div id="quantResult" class="empty">Saisissez vos hypothèses et lancez le calcul.</div></div></div><div class="notice">Simulation mathématique uniquement : les rendements ne sont pas garantis. QUANT ne réalise pas de trading réel, ne gère pas de portefeuille et ne donne pas de conseil financier personnalisé.</div>`);$('#quantForm').onsubmit=e=>{e.preventDefault();const p=Number($('#qCapital').value),r=Number($('#qRate').value)/100,n=Number($('#qMonths').value);if(p<0||n<1)return;const v=p*Math.pow(1+r,n);$('#quantResult').innerHTML=`<div class="eyebrow-small">VALEUR THÉORIQUE</div><strong style="font-size:28px">$${v.toLocaleString('en-US',{maximumFractionDigits:2})}</strong><p class="muted">Variation : $${(v-p).toLocaleString('en-US',{maximumFractionDigits:2})}<br>Capital de départ : $${p.toLocaleString('en-US')}<br>Hypothèse : ${r*100}% par mois pendant ${n} mois.</p>`}}
-function renderProfile(){page(heading('COMPTE','Profil','Informations du compte connecté via Firebase.')+`<div class="panel"><div class="list-row"><div><strong>${esc(state.user?.displayName||'Utilisateur')}</strong><small>${esc(state.user?.email||'')}</small></div><span class="tag">Google</span></div><div class="list-row"><strong>Identifiant Firebase</strong><small>${esc(state.user?.uid||'')}</small></div><div class="btn-row"><button id="logoutButton" class="btn btn-quiet">Se déconnecter</button></div></div>`);$('#logoutButton').onclick=()=>firebase.auth().signOut()}
-function renderSettings(){page(heading('PRÉFÉRENCES','Personnalisation & paramètres','Réglez l’apparence et les préférences de votre espace AFRICA AI.')+`<div class="grid-2"><div class="panel"><h3>Apparence</h3><div class="field"><label>Thème</label><select id="themeSelect"><option value="dark">Sombre</option><option value="system">Selon l’appareil (à venir)</option></select></div><div class="field"><label>Langue de l’interface</label><select disabled><option>Français</option></select></div><p class="muted tiny">L’interface est actuellement optimisée pour le français et le thème sombre.</p></div><div class="panel"><h3>Confidentialité</h3><button class="btn" data-page="memory">Gérer AFRICA MEMORY</button><p>Consultez, désactivez ou supprimez les souvenirs enregistrés dans votre compte.</p><button class="btn btn-quiet" data-page="profile">Gérer mon compte</button></div></div>`);$('#themeSelect').value=local.get('theme','dark');$('#themeSelect').onchange=e=>{local.set('theme',e.target.value);toast('Préférence enregistrée. Le thème sombre reste appliqué dans cette version.')}}
-function renderPricing(){page(heading('ABONNEMENTS','Choisissez votre expérience','Les tarifs souhaités sont affichés à titre de présentation. Le paiement et l’activation des abonnements ne sont pas encore reliés.')+`<div class="grid-3"><div class="panel"><span class="tag">DÉCOUVERTE</span><h2>Gratuit</h2><p>Pour découvrir AFRICA AI.</p><ul><li>Assistant selon disponibilité</li><li>Outils essentiels</li></ul><span class="tag">Offre de base</span></div><div class="panel"><span class="tag">AVANCÉ</span><h2>$20 <small>/ mois</small></h2><p>Premium</p><ul><li>Capacités avancées prévues</li><li>Plus de possibilités de création</li><li>Outils de productivité</li></ul><span class="tag">Paiement à intégrer</span></div><div class="panel"><span class="tag">COMPLET</span><h2>$65 <small>/ mois</small></h2><p>Premium Complete</p><ul><li>Ensemble des modules prévus</li><li>Capacités étendues</li><li>Priorité et outils avancés prévus</li></ul><span class="tag">Paiement à intégrer</span></div></div><div class="notice">Aucun paiement ne sera prélevé depuis ces cartes. Il faudra connecter un prestataire de paiement et un système de gestion des abonnements avant toute vente.</div>`)}
-function bind(){document.addEventListener('click',e=>{const p=e.target.closest('[data-page]');if(p){e.preventDefault();renderNav(p.dataset.page)}const c=e.target.closest('[data-conversation]');if(c)openConversation(c.dataset.conversation);const q=e.target.closest('[data-prompt]');if(q){$('#chatInput').value=q.dataset.prompt;$('#chatInput').focus()}});$('#googleLoginButton').addEventListener('click',login);$('#newConversationButton').onclick=clearChat;$('#chatForm').onsubmit=e=>{e.preventDefault();sendMessage()};$('#chatInput').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#chatForm').requestSubmit()}});$('#openSidebar').onclick=openSidebar;$('#closeSidebar').onclick=closeSidebar;$('#sidebarShade').onclick=closeSidebar;$('#logoutButton')?.addEventListener('click',()=>firebase.auth().signOut())}
-function start(){if(!window.firebase){showLogin('Le service Firebase ne s’est pas chargé. Vérifiez votre connexion Internet puis rechargez la page.');return}if(!firebase.apps.length)firebase.initializeApp(firebaseConfig);bind();firebase.auth().onAuthStateChanged(user=>user?showApp(user):showLogin())}
-document.addEventListener('DOMContentLoaded',start);
+  'use strict';
+
+  const API_BASE = window.ALLIAS_API_BASE || 'https://africa-ai-50kl.onrender.com';
+  const $ = (selector, root = document) => root.querySelector(selector);
+  const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+
+  const state = {
+    user: null,
+    token: null,
+    conversations: [],
+    currentConversationId: null,
+    currentPage: 'home',
+    busy: false,
+    health: null,
+    profile: null,
+    projects: [],
+    memories: [],
+    documents: [],
+    selectedFiles: [],
+    sidebarOpen: false
+  };
+
+  const PAGE_NAMES = {
+    home: 'Accueil',
+    programming: 'Programmation',
+    game3d: 'Création de jeux 3D',
+    projects: 'Projets',
+    explorer: 'Explorateur',
+    library: 'Bibliothèque',
+    creator: 'Création',
+    unity: 'Unity Bridge',
+    planner: 'Planifier',
+    automation: 'Automatisation',
+    settings: 'Paramètres',
+    profile: 'Profil',
+    connect: 'Connexions'
+  };
+
+  const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, char => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  })[char]);
+
+  function toast(message, type = 'info') {
+    const element = $('#toast');
+    if (!element) {
+      console.log(`[${type}] ${message}`);
+      return;
+    }
+    element.textContent = message;
+    element.dataset.type = type;
+    element.classList.add('visible');
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(() => element.classList.remove('visible'), 3500);
+  }
+
+  function setBusy(value) {
+    state.busy = Boolean(value);
+    const button = $('#sendButton');
+    if (button) {
+      button.disabled = state.busy;
+      button.textContent = state.busy ? 'Envoi…' : 'Envoyer';
+    }
+  }
+
+  async function getAuthToken() {
+    if (!state.user) return null;
+    try {
+      state.token = await state.user.getIdToken();
+      return state.token;
+    } catch (error) {
+      console.error('Token Firebase indisponible :', error);
+      return null;
+    }
+  }
+
+  async function api(path, options = {}) {
+    const token = await getAuthToken();
+    const headers = {
+      'Content-Type': 'application/json',
+      ...(options.headers || {})
+    };
+    if (token) headers.Authorization = `Bearer ${token}`;
+
+    const response = await fetch(`${API_BASE}${path}`, {
+      ...options,
+      headers
+    });
+
+    const contentType = response.headers.get('content-type') || '';
+    const data = contentType.includes('application/json')
+      ? await response.json()
+      : await response.text();
+
+    if (!response.ok) {
+      const message = typeof data === 'object'
+        ? data.detail || data.message || `Erreur HTTP ${response.status}`
+        : data || `Erreur HTTP ${response.status}`;
+      throw new Error(message);
+    }
+    return data;
+  }
+
+  function showLogin() {
+    const login = $('#loginScreen');
+    const app = $('#appShell');
+    if (login) login.hidden = false;
+    if (app) app.hidden = true;
+  }
+
+  function showApplication() {
+    const login = $('#loginScreen');
+    const app = $('#appShell');
+    if (login) login.hidden = true;
+    if (app) app.hidden = false;
+    updateUserInterface();
+    showStudioHome();
+  }
+
+  function updateUserInterface() {
+    const user = state.user;
+    if (!user) return;
+
+    const name = user.displayName || user.email || 'Utilisateur';
+    const email = user.email || '';
+    const avatar = user.photoURL || '';
+
+    const nameElement = $('#userName');
+    const emailElement = $('#userEmail');
+    const avatarElement = $('#userAvatar');
+
+    if (nameElement) nameElement.textContent = name;
+    if (emailElement) emailElement.textContent = email;
+    if (avatarElement) {
+      if (avatar) {
+        avatarElement.innerHTML = `<img src="${escapeHTML(avatar)}" alt="Photo de profil">`;
+      } else {
+        avatarElement.textContent = name.charAt(0).toUpperCase();
+      }
+    }
+  }
+
+  function setConnectionStatus(connected, message = '') {
+    const element = $('#connectionStatus');
+    if (!element) return;
+    element.textContent = message || (connected ? 'Connecté' : 'Déconnecté');
+    element.dataset.connected = connected ? 'true' : 'false';
+  }
+
+  function showPage(page) {
+    if (!PAGE_NAMES[page]) page = 'home';
+    state.currentPage = page;
+
+    const title = $('#currentPageTitle');
+    if (title) title.textContent = PAGE_NAMES[page];
+
+    $$('.main-nav [data-page], [data-page].nav-item').forEach(button => {
+      button.classList.toggle('active', button.dataset.page === page);
+      button.setAttribute('aria-current', button.dataset.page === page ? 'page' : 'false');
+    });
+
+    const assistant = $('#assistantView');
+    const pageView = $('#pageView');
+    if (assistant) assistant.hidden = page !== 'home';
+    if (pageView) pageView.hidden = page === 'home';
+
+    if (page === 'home') {
+      showStudioHome();
+      return;
+    }
+    renderPage(page);
+    closeSidebar();
+  }
+
+  function showStudioHome() {
+    const assistant = $('#assistantView');
+    const pageView = $('#pageView');
+    if (assistant) assistant.hidden = false;
+    if (pageView) pageView.hidden = true;
+
+    const welcome = $('#chatWelcome');
+    if (welcome && !welcome.dataset.initialized) {
+      welcome.innerHTML = `
+        <div class="studio-welcome">
+          <p class="eyebrow">ALLIAS 25 STUDIO</p>
+          <h1>Que souhaites-tu créer aujourd'hui ?</h1>
+          <p>Choisis un espace de travail pour commencer.</p>
+          <div class="studio-service-grid">
+            <button class="studio-service-card" data-page="programming" type="button">
+              <span class="service-icon">⌨️</span>
+              <strong>Programmation</strong>
+              <span>Écrire, comprendre et améliorer du code.</span>
+            </button>
+            <button class="studio-service-card" data-page="game3d" type="button">
+              <span class="service-icon">🎮</span>
+              <strong>Création de jeux 3D</strong>
+              <span>Préparer et organiser des projets de jeux.</span>
+            </button>
+          </div>
+        </div>`;
+      welcome.dataset.initialized = 'true';
+    }
+  }
+
+  function renderPage(page) {
+    const container = $('#pageView');
+    if (!container) return;
+    container.hidden = false;
+
+    const renderers = {
+      programming: renderProgramming,
+      game3d: renderGame3D,
+      projects: renderProjects,
+      explorer: renderExplorer,
+      library: renderLibrary,
+      creator: renderCreator,
+      unity: renderUnity,
+      planner: renderPlanner,
+      automation: renderAutomation,
+      settings: renderSettings,
+      profile: renderProfile,
+      connect: renderConnect
+    };
+
+    (renderers[page] || renderHomeFallback)(container);
+  }
+
+  function pageHeader(title, description) {
+    return `
+      <header class="page-header">
+        <div>
+          <p class="eyebrow">ALLIAS 25 STUDIO</p>
+          <h1>${escapeHTML(title)}</h1>
+          <p>${escapeHTML(description)}</p>
+        </div>
+      </header>`;
+  }
+
+  function renderProgramming(container) {
+    container.innerHTML = `
+      ${pageHeader('Programmation', 'Un espace pour concevoir, comprendre et améliorer ton code.')}
+      <section class="studio-panel">
+        <h2>Assistant de programmation</h2>
+        <p>Décris le programme que tu veux créer ou colle ton code dans la conversation.</p>
+        <div class="quick-prompts">
+          <button type="button" data-prompt="Aide-moi à créer un projet logiciel complet. Présente d'abord son architecture, puis les fichiers nécessaires.">Créer un projet</button>
+          <button type="button" data-prompt="Analyse mon code, détecte les erreurs et propose une version corrigée en expliquant les changements.">Corriger mon code</button>
+          <button type="button" data-prompt="Explique-moi ce code étape par étape avec des exemples.">Expliquer du code</button>
+        </div>
+        <p class="notice">Pour exécuter un programme sur l'ordinateur, un agent local sécurisé devra être installé et connecté.</p>
+        <button type="button" class="primary-button" data-action="go-chat">Ouvrir la conversation</button>
+      </section>
+      <section class="studio-panel">
+        <h2>Importer un fichier de code</h2>
+        <p>Sélectionne un fichier texte ou source pour demander à l'IA de l'analyser.</p>
+        <input id="programmingFileInput" type="file" accept=".js,.ts,.py,.java,.kt,.cs,.cpp,.c,.html,.css,.json,.xml,.md,.txt">
+        <button type="button" data-action="analyze-selected-file">Analyser le fichier</button>
+      </section>`;
+  }
+
+  function renderGame3D(container) {
+    container.innerHTML = `
+      ${pageHeader('Création de jeux 3D', 'Prépare tes jeux et organise leur développement avec Unity.')}
+      <section class="studio-panel">
+        <h2>Créer un jeu</h2>
+        <p>Décris ton idée de jeu. L'assistant peut t'aider à préparer le concept, les mécaniques, les scripts et la structure du projet.</p>
+        <div class="quick-prompts">
+          <button type="button" data-prompt="Aide-moi à concevoir un jeu 3D complet avec Unity. Commence par le concept, les scènes, les personnages, les mécaniques et l'architecture des scripts C#.">Concevoir un jeu</button>
+          <button type="button" data-prompt="Prépare un plan détaillé de développement d'un jeu 3D pour Unity, étape par étape.">Planifier un jeu</button>
+          <button type="button" data-prompt="Écris un script C# Unity pour mon jeu et explique précisément où le placer et comment le configurer.">Créer un script Unity</button>
+        </div>
+        <button type="button" class="primary-button" data-action="go-chat">Discuter de mon jeu</button>
+      </section>
+      <section class="studio-panel">
+        <h2>Connexion au moteur Unity</h2>
+        <p>La création, l'ouverture et la compilation d'un véritable projet Unity sur Windows nécessitent Unity et le Unity Bridge local.</p>
+        <button type="button" data-page="unity">Configurer Unity Bridge</button>
+      </section>`;
+  }
+
+  function renderProjects(container) {
+    container.innerHTML = `
+      ${pageHeader('Projets', 'Retrouve et organise tes projets de travail.')}
+      <section class="studio-panel">
+        <div class="panel-heading">
+          <h2>Mes projets</h2>
+          <button type="button" data-action="refresh-projects">Actualiser</button>
+        </div>
+        <div id="projectsList"><p>Chargement des projets…</p></div>
+        <button type="button" class="primary-button" data-action="create-project">Nouveau projet</button>
+      </section>`;
+    loadProjects();
+  }
+
+  function renderExplorer(container) {
+    container.innerHTML = `
+      ${pageHeader('Explorateur', 'Sélectionne des fichiers à analyser ou à importer dans ton espace de travail.')}
+      <section class="studio-panel">
+        <h2>Importer des fichiers</h2>
+        <p>Choisis des fichiers depuis ton appareil. Leur sélection ne les exécute pas.</p>
+        <input id="explorerFileInput" type="file" multiple>
+        <div id="selectedFilesList"><p>Aucun fichier sélectionné.</p></div>
+        <button type="button" data-action="inspect-files">Inspecter les fichiers sélectionnés</button>
+        <p class="notice">Les archives ZIP et les projets Unity nécessitent une inspection locale avant toute ouverture ou exécution.</p>
+      </section>`;
+  }
+
+  function renderLibrary(container) {
+    container.innerHTML = `
+      ${pageHeader('Bibliothèque', 'Gère les documents et les connaissances disponibles pour l’assistant.')}
+      <section class="studio-panel">
+        <h2>Ajouter un document</h2>
+        <label for="libraryTitle">Titre du document</label>
+        <input id="libraryTitle" type="text" placeholder="Titre">
+        <label for="libraryContent">Contenu</label>
+        <textarea id="libraryContent" rows="6" placeholder="Colle ici le contenu du document…"></textarea>
+        <button type="button" class="primary-button" data-action="save-document">Enregistrer le document</button>
+      </section>
+      <section class="studio-panel">
+        <div class="panel-heading">
+          <h2>Documents enregistrés</h2>
+          <button type="button" data-action="refresh-documents">Actualiser</button>
+        </div>
+        <div id="documentsList">Chargement…</div>
+      </section>`;
+    loadDocuments();
+  }
+
+  function renderCreator(container) {
+    container.innerHTML = `
+      ${pageHeader('Création', 'Prépare tes contenus et demandes créatives.')}
+      <section class="studio-panel">
+        <h2>Créer avec l’assistant</h2>
+        <p>Décris précisément ce que tu souhaites produire.</p>
+        <div class="quick-prompts">
+          <button type="button" data-prompt="Aide-moi à concevoir une image. Propose une description visuelle détaillée et un prompt précis.">Préparer une image</button>
+          <button type="button" data-prompt="Aide-moi à préparer un concept de vidéo avec un scénario, un découpage en scènes et des indications visuelles.">Préparer une vidéo</button>
+          <button type="button" data-prompt="Aide-moi à concevoir une interface professionnelle et moderne pour mon application.">Concevoir une interface</button>
+        </div>
+        <p class="notice">La génération effective d'images et de vidéos dépend de services de génération configurés côté serveur. Cette interface ne prétend pas générer un média si le service correspondant n'est pas disponible.</p>
+        <button type="button" class="primary-button" data-action="go-chat">Ouvrir l'assistant</button>
+      </section>`;
+  }
+
+  function renderUnity(container) {
+    container.innerHTML = `
+      ${pageHeader('Unity Bridge', 'Connexion entre ALLIAS 25 Studio et Unity installé sur Windows.')}
+      <section class="studio-panel">
+        <h2>État de la connexion</h2>
+        <p id="unityBridgeStatus">Unity Bridge non vérifié.</p>
+        <p>Le navigateur ne peut pas contrôler directement les fichiers de ton ordinateur ni lancer Unity sans un agent local installé et autorisé.</p>
+        <button type="button" data-action="check-unity-bridge">Vérifier la connexion</button>
+      </section>
+      <section class="studio-panel">
+        <h2>Formats de projets</h2>
+        <p>Les projets Unity, archives ZIP, fichiers C#, modèles 3D, textures et sons doivent être inspectés avant importation.</p>
+        <p class="notice">Aucun fichier importé ne doit être exécuté automatiquement. Une confirmation explicite est nécessaire.</p>
+      </section>`;
+  }
+
+  function renderPlanner(container) {
+    container.innerHTML = `
+      ${pageHeader('Planifier', 'Organise tes tâches et tes objectifs.')}
+      <section class="studio-panel">
+        <h2>Nouvelle tâche</h2>
+        <input id="plannerTitle" type="text" placeholder="Titre de la tâche">
+        <textarea id="plannerDescription" rows="3" placeholder="Description"></textarea>
+        <input id="plannerDueDate" type="date">
+        <button type="button" class="primary-button" data-action="save-task">Enregistrer la tâche</button>
+      </section>
+      <section class="studio-panel">
+        <h2>Mes tâches</h2>
+        <div id="plannerList">Chargement…</div>
+        <button type="button" data-action="refresh-planner">Actualiser</button>
+      </section>`;
+    loadPlanner();
+  }
+
+  function renderAutomation(container) {
+    container.innerHTML = `
+      ${pageHeader('Automatisation', 'Prépare et suis tes tâches automatisées.')}
+      <section class="studio-panel">
+        <h2>Automatisations</h2>
+        <p>La configuration et l'exécution des automatisations nécessitent des routes serveur et, pour les actions sur ton ordinateur, un agent local.</p>
+        <button type="button" data-action="check-health">Vérifier les services</button>
+        <div id="automationStatus"></div>
+      </section>`;
+  }
+
+  function renderSettings(container) {
+    container.innerHTML = `
+      ${pageHeader('Paramètres', 'Configure ton espace ALLIAS 25 Studio.')}
+      <section class="studio-panel">
+        <h2>Compte et application</h2>
+        <button type="button" data-page="profile">Profil</button>
+        <button type="button" data-page="connect">Connexions</button>
+        <button type="button" data-action="check-health">État des services</button>
+        <button type="button" data-action="logout">Se déconnecter</button>
+      </section>
+      <section class="studio-panel">
+        <h2>Services disponibles</h2>
+        <div id="settingsHealth">Vérification…</div>
+      </section>`;
+    loadHealth();
+  }
+
+  function renderProfile(container) {
+    const user = state.user || {};
+    container.innerHTML = `
+      ${pageHeader('Profil', 'Informations de ton compte.')}
+      <section class="studio-panel">
+        <p><strong>Nom :</strong> ${escapeHTML(user.displayName || 'Non renseigné')}</p>
+        <p><strong>Email :</strong> ${escapeHTML(user.email || 'Non renseigné')}</p>
+        <p><strong>Identifiant Firebase :</strong> ${escapeHTML(user.uid || '')}</p>
+        <button type="button" data-action="logout">Se déconnecter</button>
+      </section>`;
+  }
+
+  function renderConnect(container) {
+    container.innerHTML = `
+      ${pageHeader('Connexions', 'État des services associés à ALLIAS 25.')}
+      <section class="studio-panel">
+        <h2>Services du serveur</h2>
+        <div id="connectionHealth">Vérification…</div>
+        <button type="button" data-action="check-health">Actualiser l'état</button>
+      </section>
+      <section class="studio-panel">
+        <h2>Services locaux</h2>
+        <p>Unity Bridge et l'agent Windows ne sont pas vérifiés par le simple état du serveur.</p>
+      </section>`;
+    loadHealth();
+  }
+
+  function renderHomeFallback(container) {
+    container.innerHTML = `${pageHeader('Accueil', 'Bienvenue dans ALLIAS 25 Studio.')}`;
+  }
+
+  function appendMessage(role, content) {
+    const messages = $('#chatMessages');
+    if (!messages) return;
+
+    const item = document.createElement('div');
+    item.className = `message message-${role}`;
+    const body = document.createElement('div');
+    body.className = 'message-content';
+    body.textContent = content;
+    item.appendChild(body);
+    messages.appendChild(item);
+    messages.scrollTop = messages.scrollHeight;
+  }
+
+  function clearChat() {
+    const messages = $('#chatMessages');
+    if (messages) messages.innerHTML = '';
+  }
+
+  async function sendMessage(text) {
+    const message = String(text || '').trim();
+    if (!message || state.busy) return;
+
+    if (!state.user) {
+      toast('Connecte-toi pour utiliser l’assistant.', 'warning');
+      return;
+    }
+
+    appendMessage('user', message);
+    const input = $('#chatInput');
+    if (input) input.value = '';
+
+    setBusy(true);
+    try {
+      const payload = {
+        message,
+        conversation_id: state.currentConversationId,
+        provider: $('#providerSelect')?.value || 'gemini'
+      };
+
+      const result = await api('/api/chat', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+
+      const answer = result.response || result.answer || result.message || 'Aucune réponse reçue.';
+      appendMessage('assistant', typeof answer === 'string' ? answer : JSON.stringify(answer, null, 2));
+
+      if (result.conversation_id) {
+        state.currentConversationId = result.conversation_id;
+      }
+      await loadConversations();
+    } catch (error) {
+      appendMessage('assistant', `Une erreur est survenue : ${error.message}`);
+      toast(error.message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function loadConversations() {
+    try {
+      const result = await api('/api/conversations');
+      state.conversations = Array.isArray(result) ? result : result.conversations || [];
+      renderConversationHistory();
+    } catch (error) {
+      console.warn('Historique indisponible :', error);
+    }
+  }
+
+  function renderConversationHistory() {
+    const container = $('#conversationHistory');
+    if (!container) return;
+
+    container.innerHTML = '';
+    state.conversations.forEach(conversation => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'conversation-item';
+      button.textContent = conversation.title || conversation.name || 'Nouvelle conversation';
+      button.addEventListener('click', () => openConversation(conversation.id));
+      container.appendChild(button);
+    });
+  }
+
+  async function openConversation(id) {
+    if (!id) return;
+    try {
+      const result = await api(`/api/conversations/${encodeURIComponent(id)}/messages`);
+      state.currentConversationId = id;
+      clearChat();
+
+      const messages = Array.isArray(result) ? result : result.messages || [];
+      messages.forEach(message => {
+        const role = message.role === 'user' ? 'user' : 'assistant';
+        appendMessage(role, message.content || message.message || '');
+      });
+      showPage('home');
+    } catch (error) {
+      toast(`Impossible d'ouvrir la conversation : ${error.message}`, 'error');
+    }
+  }
+
+  function newConversation() {
+    state.currentConversationId = null;
+    clearChat();
+    showPage('home');
+    toast('Nouvelle conversation prête.');
+  }
+
+  async function loadProjects() {
+    const container = $('#projectsList');
+    if (!container) return;
+    try {
+      const result = await api('/api/projects');
+      state.projects = Array.isArray(result) ? result : result.projects || [];
+      if (!state.projects.length) {
+        container.innerHTML = '<p>Aucun projet enregistré pour le moment.</p>';
+        return;
+      }
+      container.innerHTML = state.projects.map(project => `
+        <article class="project-item">
+          <h3>${escapeHTML(project.name || project.title || 'Projet sans titre')}</h3>
+          <p>${escapeHTML(project.description || '')}</p>
+        </article>`).join('');
+    } catch (error) {
+      container.textContent = `Impossible de charger les projets : ${error.message}`;
+    }
+  }
+
+  async function createProject() {
+    const name = prompt('Nom du nouveau projet :');
+    if (!name || !name.trim()) return;
+    const description = prompt('Description du projet :') || '';
+
+    try {
+      await api('/api/projects', {
+        method: 'POST',
+        body: JSON.stringify({ name: name.trim(), description })
+      });
+      toast('Projet enregistré.', 'success');
+      loadProjects();
+    } catch (error) {
+      toast(`Création impossible : ${error.message}`, 'error');
+    }
+  }
+
+  async function loadPlanner() {
+    const container = $('#plannerList');
+    if (!container) return;
+    try {
+      const result = await api('/api/planner');
+      const tasks = Array.isArray(result) ? result : result.tasks || [];
+      container.innerHTML = tasks.length
+        ? tasks.map(task => `<article class="task-item"><strong>${escapeHTML(task.title || 'Tâche')}</strong><p>${escapeHTML(task.description || '')}</p></article>`).join('')
+        : '<p>Aucune tâche enregistrée.</p>';
+    } catch (error) {
+      container.textContent = `Chargement impossible : ${error.message}`;
+    }
+  }
+
+  async function saveTask() {
+    const title = $('#plannerTitle')?.value.trim();
+    const description = $('#plannerDescription')?.value.trim() || '';
+    const dueDate = $('#plannerDueDate')?.value || '';
+
+    if (!title) {
+      toast('Entre un titre pour la tâche.', 'warning');
+      return;
+    }
+
+    try {
+      await api('/api/planner', {
+        method: 'POST',
+        body: JSON.stringify({ title, description, due_date: dueDate || null })
+      });
+      toast('Tâche enregistrée.', 'success');
+      loadPlanner();
+    } catch (error) {
+      toast(`Enregistrement impossible : ${error.message}`, 'error');
+    }
+  }
+
+  async function loadDocuments() {
+    const container = $('#documentsList');
+    if (!container) return;
+    try {
+      const result = await api('/api/alias-ai/documents');
+      state.documents = Array.isArray(result) ? result : result.documents || [];
+      container.innerHTML = state.documents.length
+        ? state.documents.map(document => `
+          <article class="document-item">
+            <strong>${escapeHTML(document.title || 'Document')}</strong>
+            <p>${escapeHTML(document.description || document.category || '')}</p>
+          </article>`).join('')
+        : '<p>Aucun document enregistré.</p>';
+    } catch (error) {
+      container.textContent = `Chargement impossible : ${error.message}`;
+    }
+  }
+
+  async function saveDocument() {
+    const title = $('#libraryTitle')?.value.trim();
+    const content = $('#libraryContent')?.value.trim();
+
+    if (!title || !content) {
+      toast('Ajoute un titre et le contenu du document.', 'warning');
+      return;
+    }
+
+    try {
+      await api('/api/alias-ai/documents', {
+        method: 'POST',
+        body: JSON.stringify({
+          title,
+          content,
+          source: 'ALLIAS 25 Studio',
+          category: 'general',
+          language: 'fr',
+          access_scope: 'private'
+        })
+      });
+      toast('Document enregistré.', 'success');
+      $('#libraryTitle').value = '';
+      $('#libraryContent').value = '';
+      loadDocuments();
+    } catch (error) {
+      toast(`Enregistrement impossible : ${error.message}`, 'error');
+    }
+  }
+
+  async function loadHealth() {
+    const targets = ['settingsHealth', 'connectionHealth', 'automationStatus'];
+    const containers = targets.map(id => document.getElementById(id)).filter(Boolean);
+    if (!containers.length) return;
+
+    try {
+      const result = await fetch(`${API_BASE}/api/health`).then(response => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return response.json();
+      });
+      state.health = result;
+      setConnectionStatus(true, 'Serveur actif');
+
+      const rows = Object.entries(result).map(([key, value]) => `
+        <div class="health-row">
+          <span>${escapeHTML(key)}</span>
+          <strong>${escapeHTML(typeof value === 'object' ? JSON.stringify(value) : String(value))}</strong>
+        </div>`).join('');
+
+      containers.forEach(container => {
+        container.innerHTML = rows || '<p>État reçu.</p>';
+      });
+    } catch (error) {
+      setConnectionStatus(false, 'Serveur indisponible');
+      containers.forEach(container => {
+        container.textContent = `Serveur indisponible : ${error.message}`;
+      });
+    }
+  }
+
+  function showSelectedFiles(files, targetId) {
+    const container = document.getElementById(targetId);
+    if (!container) return;
+
+    state.selectedFiles = [...files];
+    container.innerHTML = state.selectedFiles.length
+      ? state.selectedFiles.map(file => `<p>${escapeHTML(file.name)} — ${file.size} octets</p>`).join('')
+      : '<p>Aucun fichier sélectionné.</p>';
+  }
+
+  async function analyzeFile(file) {
+    if (!file) {
+      toast('Sélectionne d’abord un fichier.', 'warning');
+      return;
+    }
+
+    const extension = file.name.split('.').pop().toLowerCase();
+    const allowed = ['txt', 'md', 'js', 'ts', 'py', 'java', 'kt', 'cs', 'cpp', 'c', 'html', 'css', 'json', 'xml', 'sql'];
+
+    if (!allowed.includes(extension)) {
+      toast('Ce format ne peut pas être lu comme fichier texte ici. Il nécessite un outil spécialisé.', 'warning');
+      return;
+    }
+
+    if (file.size > 1024 * 1024) {
+      toast('Le fichier dépasse la limite de lecture de 1 Mo.', 'warning');
+      return;
+    }
+
+    const confirmed = confirm(`Lire le contenu de "${file.name}" et l'envoyer à l'assistant pour analyse ?`);
+    if (!confirmed) return;
+
+    try {
+      const content = await file.text();
+      await sendMessage(`Analyse ce fichier : ${file.name}\n\n\`\`\`${extension}\n${content}\n\`\`\``);
+    } catch (error) {
+      toast(`Lecture impossible : ${error.message}`, 'error');
+    }
+  }
+
+  function inspectSelectedFiles() {
+    const input = $('#explorerFileInput');
+    const files = [...(input?.files || [])];
+    if (!files.length) {
+      toast('Sélectionne au moins un fichier.', 'warning');
+      return;
+    }
+
+    const summary = files.map(file => ({
+      name: file.name,
+      size: file.size,
+      type: file.type || 'Type non reconnu'
+    }));
+
+    const archiveFiles = files.filter(file => /\.(zip|unitypackage)$/i.test(file.name));
+    const textFiles = files.filter(file => /\.(txt|md|js|ts|py|java|kt|cs|cpp|c|html|css|json|xml|sql)$/i.test(file.name));
+
+    let message = `Fichiers sélectionnés :\n${summary.map(file => `- ${file.name} (${file.size} octets)`).join('\n')}`;
+    if (archiveFiles.length) {
+      message += '\n\nLes archives et projets Unity doivent être inspectés localement avant toute ouverture.';
+    }
+    if (textFiles.length) {
+      message += '\n\nLes fichiers texte peuvent être envoyés à l’assistant pour analyse après confirmation.';
+    }
+    alert(message);
+  }
+
+  async function checkUnityBridge() {
+    const status = $('#unityBridgeStatus');
+    if (status) status.textContent = 'Aucun agent Unity Bridge configuré.';
+
+    toast('Unity Bridge local n’est pas encore connecté.', 'warning');
+  }
+
+  function openChatWithPrompt(promptText) {
+    showPage('home');
+    const input = $('#chatInput');
+    if (input) {
+      input.value = promptText;
+      input.focus();
+    }
+  }
+
+  function openSidebar() {
+    state.sidebarOpen = true;
+    $('#sidebar')?.classList.add('open');
+    $('#sidebarShade')?.classList.add('visible');
+  }
+
+  function closeSidebar() {
+    state.sidebarOpen = false;
+    $('#sidebar')?.classList.remove('open');
+    $('#sidebarShade')?.classList.remove('visible');
+  }
+
+  function bindEvents() {
+    document.addEventListener('click', event => {
+      const pageButton = event.target.closest('[data-page]');
+      if (pageButton) {
+        event.preventDefault();
+        showPage(pageButton.dataset.page);
+        return;
+      }
+
+      const promptButton = event.target.closest('[data-prompt]');
+      if (promptButton) {
+        openChatWithPrompt(promptButton.dataset.prompt);
+        return;
+      }
+
+      const actionButton = event.target.closest('[data-action]');
+      if (!actionButton) return;
+
+      const action = actionButton.dataset.action;
+      const actions = {
+        'go-chat': () => showPage('home'),
+        'refresh-projects': loadProjects,
+        'create-project': createProject,
+        'save-task': saveTask,
+        'refresh-planner': loadPlanner,
+        'save-document': saveDocument,
+        'refresh-documents': loadDocuments,
+        'inspect-files': inspectSelectedFiles,
+        'check-unity-bridge': checkUnityBridge,
+        'check-health': loadHealth,
+        'logout': logout,
+        'analyze-selected-file': () => {
+          const file = $('#programmingFileInput')?.files?.[0];
+          analyzeFile(file);
+        }
+      };
+
+      if (actions[action]) actions[action]();
+    });
+
+    $('#chatForm')?.addEventListener('submit', event => {
+      event.preventDefault();
+      sendMessage($('#chatInput')?.value || '');
+    });
+
+    $('#newConversationButton')?.addEventListener('click', newConversation);
+    $('#openSidebar')?.addEventListener('click', openSidebar);
+    $('#closeSidebar')?.addEventListener('click', closeSidebar);
+    $('#sidebarShade')?.addEventListener('click', closeSidebar);
+
+    $('#explorerFileInput')?.addEventListener('change', event => {
+      showSelectedFiles(event.target.files, 'selectedFilesList');
+    });
+
+    document.addEventListener('keydown', event => {
+      if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+        const input = $('#chatInput');
+        if (input && document.activeElement === input) {
+          event.preventDefault();
+          sendMessage(input.value);
+        }
+      }
+      if (event.key === 'Escape') closeSidebar();
+    });
+
+    $$('[data-menu]').forEach(button => {
+      button.addEventListener('click', () => {
+        const menu = button.dataset.menu;
+        const menuActions = {
+          fichier: () => showPage('projects'),
+          edition: () => toast('Commandes d’édition disponibles selon le champ sélectionné.'),
+          affichage: () => document.body.classList.toggle('compact-view'),
+          projet: () => showPage('projects'),
+          importer: () => showPage('explorer'),
+          gameobject: () => showPage('game3d'),
+          composants: () => showPage('game3d'),
+          construire: () => toast('La compilation nécessite Unity et Unity Bridge.'),
+          executer: () => toast('L’exécution locale nécessite un agent sécurisé.'),
+          outils: () => showPage('automation'),
+          fenetre: () => showPage('library'),
+          aide: () => toast('Consulte la documentation du projet ALLIAS 25.')
+        };
+        (menuActions[menu] || (() => toast(`Menu ${menu}`)))();
+      });
+    });
+  }
+
+  async function logout() {
+    try {
+      if (window.firebase?.auth) {
+        await firebase.auth().signOut();
+      }
+    } catch (error) {
+      console.error('Erreur de déconnexion :', error);
+    }
+    state.user = null;
+    state.token = null;
+    state.currentConversationId = null;
+    showLogin();
+  }
+
+  function bindFirebase() {
+    if (!window.firebase || !firebase.auth) {
+      showLogin();
+      const error = $('#loginError');
+      if (error) error.textContent = 'Firebase ne semble pas être chargé.';
+      return;
+    }
+
+    const auth = firebase.auth();
+
+    $('#googleLoginButton')?.addEventListener('click', async () => {
+      const errorElement = $('#loginError');
+      if (errorElement) errorElement.textContent = '';
+
+      try {
+        const provider = new firebase.auth.GoogleAuthProvider();
+        await auth.signInWithPopup(provider);
+      } catch (error) {
+        console.error('Connexion Google :', error);
+        if (errorElement) errorElement.textContent = error.message || 'Connexion impossible.';
+      }
+    });
+
+    auth.onAuthStateChanged(async user => {
+      state.user = user || null;
+      if (!user) {
+        showLogin();
+        return;
+      }
+
+      showApplication();
+      setConnectionStatus(true);
+      await Promise.allSettled([
+        loadConversations(),
+        loadHealth()
+      ]);
+    });
+  }
+
+  function start() {
+    bindEvents();
+    bindFirebase();
+
+    if ($('#pageView')) $('#pageView').hidden = true;
+    if ($('#assistantView')) $('#assistantView').hidden = false;
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', start);
+  } else {
+    start();
+  }
 })();
