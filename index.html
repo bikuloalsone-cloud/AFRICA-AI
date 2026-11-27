@@ -1,54 +1,358 @@
 <!doctype html>
 <html lang="fr">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#101114"><meta name="description" content="AFRICA AI — Intelligence Without Borders">
-  <title>AFRICA AI</title><link rel="preconnect" href="https://www.gstatic.com"><link rel="stylesheet" href="style.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101114">
+  <meta name="description" content="ALLIAS 25 Studio — Programmation et création de jeux 3D">
+  <title>ALLIAS 25 Studio</title>
+
+  <link rel="preconnect" href="https://www.gstatic.com">
+  <link rel="stylesheet" href="style.css">
+
   <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script defer src="script.js"></script>
 </head>
+
 <body>
+
+  <!-- CONNEXION -->
   <section id="loginScreen" class="login-screen" hidden>
-    <div class="login-card"><div class="brand-mark">A<span>✦</span></div><p class="eyebrow">INTELLIGENCE WITHOUT BORDERS</p><h1>Bienvenue sur AFRICA AI</h1><p class="muted">Un espace unique pour réfléchir, apprendre, créer et organiser vos projets.</p><button id="googleLoginButton" class="btn btn-primary btn-wide"><span>G</span> Continuer avec Google</button><p id="loginError" class="error" role="alert"></p><small class="muted">Connexion sécurisée avec Firebase</small></div>
+    <div class="login-card">
+      <div class="brand-mark">A<span>25</span></div>
+      <p class="eyebrow">ENVIRONNEMENT DE CRÉATION</p>
+      <h1>Bienvenue sur ALLIAS 25 Studio</h1>
+      <p class="muted">
+        Votre environnement professionnel de programmation
+        et de création de jeux vidéo en 3D.
+      </p>
+
+      <button id="googleLoginButton" class="btn btn-primary btn-wide">
+        <span>G</span> Continuer avec Google
+      </button>
+
+      <p id="loginError" class="error" role="alert"></p>
+      <small class="muted">Connexion sécurisée avec Firebase</small>
+    </div>
   </section>
+
+  <!-- APPLICATION -->
   <div id="appShell" class="app-shell" hidden>
+
+    <!-- MENU LATÉRAL -->
     <aside id="sidebar" class="sidebar">
-      <div class="sidebar-top"><a class="brand" href="#" data-page="chat"><span class="brand-icon">A</span><span>AFRICA<span class="brand-accent">AI</span><small>INTELLIGENCE WITHOUT BORDERS</small></span></a><button id="closeSidebar" class="icon-btn mobile-only" aria-label="Fermer le menu">×</button></div>
-      <button id="newConversationButton" class="new-chat"><span>＋</span> Nouvelle tâche</button>
-      <div class="quick-actions"><button data-page="creator"><span>✧</span> Image & création</button><button data-page="planner"><span>◷</span> Planifier</button></div>
+
+      <div class="sidebar-top">
+        <a class="brand" href="#" data-page="home">
+          <span class="brand-icon">A25</span>
+          <span>
+            ALLIAS 25
+            <small>STUDIO</small>
+          </span>
+        </a>
+
+        <button id="closeSidebar" class="icon-btn mobile-only"
+          aria-label="Fermer le menu">×</button>
+      </div>
+
+      <button id="newConversationButton" class="new-chat">
+        ＋ Nouveau travail
+      </button>
+
       <div class="nav-scroll">
-        <p class="nav-label">ESPACE DE TRAVAIL</p>
-        <button class="nav-item active" data-page="chat"><span>◉</span> AFRICA BRAIN</button>
-        <button class="nav-item" data-page="library"><span>▤</span> Bibliothèque</button>
-        <button class="nav-item" data-page="planner"><span>◷</span> Planner</button>
-        <button class="nav-item" data-page="explorer"><span>⌕</span> Explorer</button>
-        <button class="nav-item" data-page="projects"><span>▦</span> Projects</button>
-        <p class="nav-label nav-gap">INTELLIGENCE AFRICA AI</p>
-        <button class="nav-item" data-page="memory"><span>◌</span> AFRICA MEMORY 2.0</button>
-        <button class="nav-item" data-page="knowledge"><span>▧</span> AFRICA KNOWLEDGE</button>
-        <button class="nav-item" data-page="actions"><span>⚡</span> ACTION ENGINE</button>
-        <button class="nav-item" data-page="creator"><span>✧</span> CREATOR STUDIO</button>
-        <button class="nav-item" data-page="automation"><span>⟳</span> AUTOMATION</button>
-        <button class="nav-item" data-page="connect"><span>⌘</span> CONNECT</button>
-        <p class="nav-label nav-gap">PROTECTION & ANALYSE</p>
-        <button class="nav-item" data-page="vault"><span>⬡</span> DATA VAULT</button>
-        <button class="nav-item" data-page="shield"><span>⛨</span> CYBER SHIELD</button>
-        <button class="nav-item" data-page="quant"><span>▥</span> QUANT</button>
-        <p class="nav-label nav-gap">RÉCENT</p><div id="conversationHistory" class="history-list"><p class="muted tiny pad">Vos conversations apparaîtront ici.</p></div>
+
+        <p class="nav-label">ESPACE PRINCIPAL</p>
+
+        <button class="nav-item active" data-page="home">
+          <span>⌂</span> Accueil Studio
+        </button>
+
+        <button class="nav-item" data-page="programming">
+          <span>⌨</span> Programmation
+        </button>
+
+        <button class="nav-item" data-page="game3d">
+          <span>▣</span> Création de jeux 3D
+        </button>
+
+        <p class="nav-label nav-gap">DÉVELOPPEMENT</p>
+
+        <button class="nav-item" data-page="projects">
+          <span>▦</span> Mes projets
+        </button>
+
+        <button class="nav-item" data-page="explorer">
+          <span>⌕</span> Explorateur de fichiers
+        </button>
+
+        <button class="nav-item" data-page="library">
+          <span>▤</span> Bibliothèque
+        </button>
+
+        <button class="nav-item" data-page="creator">
+          <span>✧</span> Création de ressources
+        </button>
+
+        <p class="nav-label nav-gap">OUTILS</p>
+
+        <button class="nav-item" data-page="unity">
+          <span>◈</span> Unity Bridge
+        </button>
+
+        <button class="nav-item" data-page="planner">
+          <span>◷</span> Planification
+        </button>
+
+        <button class="nav-item" data-page="automation">
+          <span>⟳</span> Automatisation
+        </button>
+
+        <button class="nav-item" data-page="settings">
+          <span>⚙</span> Paramètres
+        </button>
+
+        <p class="nav-label nav-gap">ACTIVITÉ RÉCENTE</p>
+
+        <div id="conversationHistory" class="history-list">
+          <p class="muted tiny pad">Vos travaux apparaîtront ici.</p>
+        </div>
+
       </div>
-      <div class="sidebar-bottom"><div class="plan-chip"><span class="status-dot"></span><span>Compte gratuit</span><a href="#" data-page="pricing">Offres</a></div><button class="user-menu" data-page="profile"><span id="userAvatar" class="avatar">A</span><span class="user-lines"><strong id="userName">Utilisateur</strong><small id="userEmail"></small></span><span class="more">•••</span></button></div>
+
+      <div class="sidebar-bottom">
+        <div class="plan-chip">
+          <span class="status-dot"></span>
+          <span>ALLIAS 25 Studio</span>
+        </div>
+
+        <button class="user-menu" data-page="profile">
+          <span id="userAvatar" class="avatar">A</span>
+          <span class="user-lines">
+            <strong id="userName">Utilisateur</strong>
+            <small id="userEmail"></small>
+          </span>
+          <span class="more">•••</span>
+        </button>
+      </div>
+
     </aside>
+
     <div id="sidebarShade" class="sidebar-shade"></div>
+
+    <!-- ZONE PRINCIPALE -->
     <main class="main-area">
-      <header class="topbar"><div class="topbar-left"><button id="openSidebar" class="icon-btn" aria-label="Ouvrir le menu">☰</button><div><span class="top-kicker">VOTRE ESPACE INTELLIGENT</span><h1 id="currentPageTitle">AFRICA BRAIN</h1></div></div><div class="topbar-actions"><span id="connectionStatus" class="connection"><i></i> Vérification…</span><button class="icon-btn" data-page="settings" aria-label="Paramètres">⚙</button></div></header>
+
+      <!-- BARRE SUPÉRIEURE -->
+      <header class="topbar">
+
+        <div class="topbar-left">
+          <button id="openSidebar" class="icon-btn"
+            aria-label="Ouvrir le menu">☰</button>
+
+          <div>
+            <span class="top-kicker">ENVIRONNEMENT DE DÉVELOPPEMENT</span>
+            <h1 id="currentPageTitle">ALLIAS 25 STUDIO</h1>
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <span id="connectionStatus" class="connection">
+            <i></i> Vérification…
+          </span>
+
+          <button class="icon-btn" data-page="settings"
+            aria-label="Paramètres">⚙</button>
+        </div>
+
+      </header>
+
+      <!-- MENUS PROFESSIONNELS -->
+      <nav class="studio-menubar" aria-label="Menu principal">
+
+        <button data-menu="fichier">Fichier</button>
+        <button data-menu="edition">Édition</button>
+        <button data-menu="affichage">Affichage</button>
+        <button data-menu="projet">Projet</button>
+        <button data-menu="importer">Importer</button>
+        <button data-menu="gameobject">GameObject</button>
+        <button data-menu="composants">Composants</button>
+        <button data-menu="construire">Construire</button>
+        <button data-menu="executer">Exécuter</button>
+        <button data-menu="outils">Outils</button>
+        <button data-menu="fenetre">Fenêtre</button>
+        <button data-menu="aide">Aide</button>
+
+      </nav>
+
+      <!-- CONTENU -->
       <div id="workspace" class="workspace">
-        <section id="assistantView" class="page-view chat-view"><div id="chatWelcome" class="chat-welcome"><div class="welcome-symbol">✦</div><p class="eyebrow">AFRICA BRAIN · VOTRE ASSISTANT</p><h2>Que souhaitez-vous<br><span>accomplir aujourd’hui ?</span></h2><p class="muted">Posez une question, démarrez un projet ou demandez de l’aide pour organiser vos idées.</p><div class="prompt-grid"><button class="prompt-card" data-prompt="Aide-moi à organiser mon travail et mes priorités."><b>◷</b><strong>Organiser mon travail</strong><small>Priorités et planification</small></button><button class="prompt-card" data-prompt="Fais une recherche approfondie sur : "><b>⌕</b><strong>Faire une recherche</strong><small>Explorer un sujet</small></button><button class="prompt-card" data-prompt="Aide-moi à concevoir un projet étape par étape : "><b>▦</b><strong>Construire un projet</strong><small>De l’idée au plan d’action</small></button><button class="prompt-card" data-prompt="Explique-moi simplement : "><b>✧</b><strong>Apprendre quelque chose</strong><small>Explications et exemples</small></button></div></div><div id="chatMessages" class="messages" aria-live="polite"></div><form id="chatForm" class="composer"><div class="composer-tools"><button type="button" data-page="library" title="Bibliothèque">＋</button><button type="button" data-page="planner" title="Planifier">◷</button><span class="composer-hint">Gemini · Claude selon configuration</span><select id="providerSelect" aria-label="Moteur IA"><option value="gemini">Gemini</option><option value="claude">Claude</option><option value="auto">Automatique</option></select></div><textarea id="chatInput" rows="1" maxlength="12000" placeholder="Écrivez votre message à AFRICA AI…" required></textarea><div class="composer-bottom"><span>AFRICA AI peut faire des erreurs. Vérifiez les informations importantes.</span><button id="sendButton" class="send-btn" type="submit" aria-label="Envoyer">↑</button></div></form></section>
-        <section id="pageView" class="page-view content-view" hidden></section>
+
+        <!-- ACCUEIL -->
+        <section id="assistantView" class="page-view chat-view">
+
+          <div id="chatWelcome" class="chat-welcome">
+
+            <div class="welcome-symbol">A25</div>
+
+            <p class="eyebrow">VOTRE ENVIRONNEMENT DE CRÉATION</p>
+
+            <h2>
+              Que souhaitez-vous
+              <br>
+              <span>créer aujourd'hui ?</span>
+            </h2>
+
+            <p class="muted">
+              Choisissez votre espace de travail pour commencer
+              à développer vos logiciels ou vos jeux vidéo.
+            </p>
+
+            <!-- DEUX ESPACES PRINCIPAUX -->
+            <div class="studio-services">
+
+              <button class="service-card programming-card"
+                data-page="programming">
+
+                <span class="service-icon">⌨</span>
+
+                <span class="service-content">
+                  <strong>PROGRAMMATION</strong>
+                  <small>
+                    Développer des applications, écrire du code,
+                    importer des projets et déboguer.
+                  </small>
+                </span>
+
+                <span class="service-arrow">→</span>
+
+              </button>
+
+              <button class="service-card game-card"
+                data-page="game3d">
+
+                <span class="service-icon">▣</span>
+
+                <span class="service-content">
+                  <strong>CRÉATION DE JEUX 3D</strong>
+                  <small>
+                    Concevoir des personnages, des environnements,
+                    des animations et des jeux avec Unity.
+                  </small>
+                </span>
+
+                <span class="service-arrow">→</span>
+
+              </button>
+
+            </div>
+
+            <div class="studio-info">
+              <div>
+                <span class="info-icon">C#</span>
+                <strong>Programmation</strong>
+                <small>Développement logiciel</small>
+              </div>
+
+              <div>
+                <span class="info-icon">3D</span>
+                <strong>Création 3D</strong>
+                <small>Personnages et environnements</small>
+              </div>
+
+              <div>
+                <span class="info-icon">U</span>
+                <strong>Unity</strong>
+                <small>Moteur de jeux</small>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- ASSISTANT IA CONSERVÉ -->
+          <div id="chatMessages" class="messages" aria-live="polite"></div>
+
+          <form id="chatForm" class="composer">
+
+            <div class="composer-tools">
+
+              <button type="button" data-page="library"
+                title="Bibliothèque">＋</button>
+
+              <button type="button" data-page="planner"
+                title="Planifier">◷</button>
+
+              <span class="composer-hint">
+                Assistant de développement
+              </span>
+
+              <select id="providerSelect" aria-label="Moteur IA">
+                <option value="gemini">Gemini</option>
+                <option value="claude">Claude</option>
+                <option value="auto">Automatique</option>
+              </select>
+
+            </div>
+
+            <textarea id="chatInput" rows="1"
+              maxlength="12000"
+              placeholder="Décrivez ce que vous souhaitez développer…"
+              required></textarea>
+
+            <div class="composer-bottom">
+              <span>
+                Vérifiez les informations et le code avant leur utilisation.
+              </span>
+
+              <button id="sendButton" class="send-btn"
+                type="submit" aria-label="Envoyer">↑</button>
+            </div>
+
+          </form>
+
+        </section>
+
+        <!-- AUTRES ESPACES -->
+        <section id="pageView" class="page-view content-view" hidden>
+        </section>
+
       </div>
-      <footer class="app-footer">AFRICA AI <span>·</span> Intelligence Without Borders <span>·</span> Version interface consolidée</footer>
+
+      <footer class="app-footer">
+        ALLIAS 25 STUDIO
+        <span>·</span>
+        Programmation et création de jeux 3D
+      </footer>
+
     </main>
   </div>
+
+  <!-- NOTIFICATIONS -->
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <dialog id="confirmDialog" class="dialog"><form method="dialog"><h3 id="dialogTitle">Confirmer</h3><p id="dialogText"></p><div class="dialog-actions"><button class="btn btn-quiet" value="cancel">Annuler</button><button id="dialogConfirm" class="btn btn-danger" value="confirm">Confirmer</button></div></form></dialog>
-</body></html>
+
+  <!-- CONFIRMATION -->
+  <dialog id="confirmDialog" class="dialog">
+
+    <form method="dialog">
+
+      <h3 id="dialogTitle">Confirmer</h3>
+
+      <p id="dialogText"></p>
+
+      <div class="dialog-actions">
+        <button class="btn btn-quiet" value="cancel">
+          Annuler
+        </button>
+
+        <button id="dialogConfirm" class="btn btn-danger"
+          value="confirm">
+          Confirmer
+        </button>
+      </div>
+
+    </form>
+
+  </dialog>
+
+</body>
+</html>
